@@ -70,7 +70,8 @@
   /* feed rows */
   .row{display:flex;align-items:center;gap:14px;padding:14px 14px;border-radius:14px;cursor:pointer;border:1px solid transparent;transition:.15s;}
   .row:hover{background:rgba(244,234,217,.03);border-color:var(--line);}
-  .av{width:42px;height:42px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;color:#1a0f04;position:relative;}
+  .av{width:42px;height:42px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;color:#1a0f04;position:relative;overflow:hidden;}
+  .av img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;transition:filter .6s ease;}
   .av .ring{position:absolute;inset:-3px;border-radius:50%;}
   .rtext{flex:1;min-width:0;}
   .rtext .rn{font-size:14.5px;color:var(--ink);font-weight:600;}
@@ -429,8 +430,23 @@ const SEED=[
    memos:[{t:"Fading fast. Still alive, or time to let go?",w:"3 months ago"}]},
 ];
 
+const RU="https://randomuser.me/api/portraits/";
+const IMG={
+  "Sarah Chen":RU+"women/44.jpg","Dad":RU+"men/62.jpg","Marcus Webb":RU+"men/32.jpg",
+  "Elena Ruiz":RU+"women/68.jpg","The Hartleys":RU+"men/76.jpg","James Okafor":RU+"men/12.jpg",
+  "Priya Nair":RU+"women/65.jpg","Nicole Park":RU+"women/90.jpg","Tom Bradley":RU+"men/22.jpg",
+  "Dev Sharma":RU+"men/41.jpg","Aunt Carol":RU+"women/75.jpg","Greg Mason":RU+"men/85.jpg"
+};
+const AV_POOL=[RU+"men/3.jpg",RU+"women/9.jpg",RU+"men/15.jpg",RU+"women/21.jpg",RU+"men/27.jpg",RU+"women/33.jpg",RU+"men/45.jpg",RU+"women/50.jpg",RU+"men/55.jpg",RU+"women/79.jpg"];
+
 let people=load();
-function load(){try{const s=JSON.parse(localStorage.getItem('rel_v2'));if(s&&s.length)return s;}catch(e){}return JSON.parse(JSON.stringify(SEED));}
+function load(){
+  let p;
+  try{const s=JSON.parse(localStorage.getItem('rel_v2'));p=(s&&s.length)?s:null;}catch(e){}
+  if(!p)p=JSON.parse(JSON.stringify(SEED));
+  p.forEach((x,i)=>{if(!x.img)x.img=IMG[x.name]||AV_POOL[i%AV_POOL.length];});
+  return p;
+}
 function save(){try{localStorage.setItem('rel_v2',JSON.stringify(people));}catch(e){}}
 
 function tier(h){return h>=70?'alive':h>=40?'fading':h>=10?'dying':'letgo';}
@@ -476,10 +492,19 @@ document.getElementById('mAdd').onclick=()=>openAdd();
 document.getElementById('msearchInput').addEventListener('input',e=>runSearch(e.target.value));
 
 /* ---------- avatar ---------- */
-function avHTML(p,big){
+function avHTML(p){
+  const ring = p.health>=70 ? `box-shadow:0 0 0 2px rgba(242,164,78,.6),0 0 18px rgba(242,164,78,.4)`
+             : p.health>=40 ? `box-shadow:0 0 0 1px rgba(244,234,217,.14)`
+             : `box-shadow:0 0 0 1px rgba(244,234,217,.06)`;
+  // photo cools as the relationship fades: full color -> desaturated -> grey/dark
+  const sat = p.health>=70?1 : p.health>=40?.5 : .12;
+  const bright = p.health>=40?1 : .6;
+  const fade = p.health<40?'opacity:.85':'';
+  if(p.img){
+    return `<div class="av" style="${ring}"><img src="${p.img}" alt="" style="filter:saturate(${sat}) brightness(${bright});${fade}"></div>`;
+  }
   const c=hColor(p.health,1),c2=hColor(Math.min(100,p.health+18),1);
-  const ringStyle = p.health>=70?`box-shadow:0 0 0 2px rgba(242,164,78,.5),0 0 18px rgba(242,164,78,.45)`:`box-shadow:0 0 0 1px rgba(244,234,217,.1)`;
-  return `<div class="av" style="background:linear-gradient(150deg,${c2},${c});${ringStyle};${p.health<40?'opacity:.7':''}">${esc(initials(p.name))}</div>`;
+  return `<div class="av" style="background:linear-gradient(150deg,${c2},${c});${ring}">${esc(initials(p.name))}</div>`;
 }
 
 /* ---------- main render ---------- */
@@ -631,7 +656,7 @@ function detectRhythm(t){t=t.toLowerCase();
   if(/few times a year|couple times a year|quarterly|rarely|once in a while/.test(t))return'Quarterly';return null;}
 function firstName(t){const m=t.match(/\b(?:my|with|to|about|named?|is|called)\s+([A-Z][a-z]+)/);if(m)return m[1];const c=t.match(/\b[A-Z][a-z]+\b/);return c?c[0]:null;}
 function chip(opts){const c=document.createElement('div');c.className='chip';opts.forEach(([l,fn])=>{const b=document.createElement('button');b.textContent=l;b.onclick=fn;c.appendChild(b);});M.msgs.appendChild(c);M.msgs.scrollTop=1e6;}
-function addPerson(name,rhythm,note){const p={name,rhythm,health:75,days:0,tl:[{w:'You just added them',a:'just now'}],memos:[{t:note,w:'just now'}]};people.push(p);save();renderSide();return p;}
+function addPerson(name,rhythm,note){const p={name,rhythm,health:75,days:0,img:AV_POOL[people.length%AV_POOL.length],tl:[{w:'You just added them',a:'just now'}],memos:[{t:note,w:'just now'}]};people.push(p);save();renderSide();return p;}
 
 async function openAdd(){
   document.getElementById('modal').classList.add('show');M.msgs.innerHTML='';M.draft=null;
